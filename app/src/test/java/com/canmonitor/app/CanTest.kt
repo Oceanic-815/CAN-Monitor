@@ -141,13 +141,19 @@ class CanTest {
         assertEquals(0,parser.stats.invalid)
         assertEquals(0,snapshot.rejected)
     }
-    private class Fake(val answer: String): AdapterPort {
+    private class Fake(val answer: String, val second: String = answer,
+                       val failOn: Control? = null): AdapterPort {
         val tokens=mutableListOf<Control>()
         var closed=false
-        override fun command(token: Control) { tokens+=token }
+        override fun command(token: Control) {
+            tokens+=token
+            if (token == failOn) throw IOException("adapter write failed")
+        }
         override fun read(buffer: ByteArray): Int {
             if(tokens.last()==Control.O) throw IOException("unplug")
-            return answer.toByteArray().copyInto(buffer).let { answer.length }
+            val response = if (Control.M1 in tokens) second else answer
+            response.toByteArray().copyInto(buffer)
+            return response.length
         }
         override fun close() { closed=true }
     }
@@ -194,5 +200,23 @@ class CanTest {
         job.cancelAndJoin()
         assertTrue(fake.closed)
         assertFalse(Control.O in fake.tokens)
+    }
+    @Test fun rejectAmbiguousOrChangedIdentityAfterSilentRequest() = runBlocking {
+        val valid = "v1.2-listenonly github.com/JosephGarrone/canable2-fw.git\r"
+        for (response in listOf("", "other\r", valid + "\u0007", valid + valid)) {
+            val port = Fake(valid, response)
+            try { Canable2({port},500,true) {}.run(p) { fail() }; fail() }
+            catch (_: UnrecognizedFirmware) {}
+            assertEquals("C V S6 M1 V C",port.tokens.joinToString(" "))
+            assertTrue(port.closed)
+        }
+    }
+    @Test fun silentModeWriteFailureClosesWithoutOpening() = runBlocking {
+        val port = Fake("v1.2-listenonly github.com/JosephGarrone/canable2-fw.git\r",
+            failOn = Control.M1)
+        try { Canable2({port},500,true) {}.run(p) { fail() }; fail() }
+        catch (_: IOException) {}
+        assertEquals("C V S6 M1 C",port.tokens.joinToString(" "))
+        assertTrue(port.closed)
     }
 }

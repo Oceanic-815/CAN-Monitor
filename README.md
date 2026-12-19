@@ -2,7 +2,14 @@
 
 Пассивный анализатор классического CAN для Android 10+ (API 29), пакет `com.canmonitor.app`, build 1. Основная цель — Raspberry Pi 4 с Android 14 и экраном в альбомной ориентации. Поддерживается запуск на телефоне. Для демонстрации USB не нужен.
 
-**Сначала используйте Simulation.** Совместимость конкретных MKS CANable V2.0 Pro и LC_CANABLE_V2.1 не проверена. Известна реализация CANable 2.0, где при открытии канала сбрасывается Silent Mode. Подробности и проверка до подключения к автомобилю приведены ниже.
+## Ограничения версии 0.1.0
+
+**Сначала используйте Simulation.** Пройдены программные проверки. [Результаты и границы тестирования](docs/VALIDATION.md).
+
+- MKS CANable V2.0 Pro и LC_CANABLE_V2.1 с этим приложением физически не проверялись. Работу на Raspberry Pi 4 также предстоит проверить.
+- До подключения к автомобилю подтвердите аппаратный Listen Only на стенде. В одной из прошивок CANable 2.0 при открытии канала сбрасывается Silent Mode. Ответ версии и приём кадров не доказывают отсутствие ACK или активных ошибок.
+- Для Renault Megane II пока нет подтверждённых пассивных декодеров. На USB Dashboard показывает N/A.
+- Поддерживается классический CAN через SLCAN. CAN-FD и CandleLight/gs_usb пока не поддерживаются.
 
 ## Быстрый старт
 
@@ -19,7 +26,7 @@
 
 ## Сборка
 
-Открыть корневой каталог через Android Studio. Нужны JDK 17 или 21, Android SDK Platform 36.1, Build Tools 36.1.0 и Platform Tools. Задайте JAVA_HOME и ANDROID_HOME либо укажите sdk.dir в локальном local.properties. Первая сборка обращается к Gradle, Google Maven, Maven Central и JitPack. Проверенная конфигурация включает JBR 21, Gradle Wrapper 8.13, AGP 8.13.2, Kotlin 2.2.21 и Compose BOM 2025.10.01.
+Откройте корневой каталог в Android Studio. Нужны JDK 17 или 21, Android SDK Platform 36.1, Build Tools 36.1.0 и Platform Tools. Для командной строки задайте JAVA_HOME или добавьте Java в PATH. Путь к SDK задайте через ANDROID_HOME или sdk.dir в локальном local.properties. Первая сборка обращается к Gradle, Google Maven, Maven Central и JitPack. Проверенная конфигурация включает JBR 21, Gradle Wrapper 8.13, AGP 8.13.2, Kotlin 2.2.21 и Compose BOM 2025.10.01.
 
 ```powershell
 .\gradlew.bat testDebugUnitTest

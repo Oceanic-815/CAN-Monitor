@@ -190,8 +190,13 @@ class MonitorModel(app: Application) : AndroidViewModel(app) {
     fun scan() {
         if (source != Source.USB) return
         devices = runCatching { usb.devices() }.getOrDefault(emptyList())
-        selected = devices.find { it.id == selected?.id && it.model == model }
-            ?: devices.singleOrNull { it.model == model && it.serial && !it.dfu }
+        val previous = selected
+        val same = devices.find { it == previous }
+        if (previous != null && same == null && running) {
+            stop()
+            message = R.string.detached
+        }
+        selected = same ?: devices.singleOrNull { it.model == model && it.serial && !it.dfu }
         if (!running && link != Link.ERROR)
             link = if (devices.isEmpty()) Link.DISCONNECTED else Link.DETECTED
     }
@@ -269,16 +274,23 @@ class MonitorModel(app: Application) : AndroidViewModel(app) {
             last = null
             parser = parserFor(src)
             val reader = parser
+            // Serialize UI transitions with stop(), detach and source changes.
+            val session = coroutineContext.job
+            fun publish(state: Link) {
+                viewModelScope.launch {
+                    if (session.isActive && parser === reader) link = state
+                }
+            }
             try {
                 withContext(Dispatchers.IO) {
                     val input: CanSource = if (src == Source.SIMULATION) Simulation { demo }
                     else Canable2({ usb.open(requireNotNull(device)) },rate,qualified) {
                         ensureActive()
-                        link = Link.INITIALIZING
+                        publish(Link.INITIALIZING)
                     }
                     input.run(reader) {
                         ensureActive()
-                        link = if (src == Source.SIMULATION) Link.SIMULATION else Link.NO_DATA
+                        publish(if (src == Source.SIMULATION) Link.SIMULATION else Link.NO_DATA)
                     }
                 }
             } catch (e: CancellationException) { throw e }

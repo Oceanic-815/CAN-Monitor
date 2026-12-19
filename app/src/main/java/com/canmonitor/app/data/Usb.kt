@@ -27,13 +27,14 @@ class Usb(private val context: Context, private val event: (String, Int) -> Unit
     fun release() = context.unregisterReceiver(receiver)
     private fun find(id: Int) = manager?.deviceList?.values?.find { it.deviceId == id }
     private fun driver(d: UsbDevice) = UsbSerialProber.getDefaultProber().probeDevice(d)
-    fun devices() = manager?.deviceList?.values.orEmpty().map { d ->
+    fun devices() = manager?.deviceList?.values.orEmpty().map(::describe)
+    private fun describe(d: UsbDevice): Device {
         val model = "%04X:%04X".format(d.vendorId,d.productId)
         val dfu = model == "0483:DF11" || (0 until d.interfaceCount).any {
             val intf = d.getInterface(it)
             intf.interfaceClass == 254 && intf.interfaceSubclass == 1 && intf.interfaceProtocol == 2
         }
-        Device(d.deviceId,model,listOfNotNull(d.manufacturerName,d.productName,model,d.deviceName)
+        return Device(d.deviceId,model,listOfNotNull(d.manufacturerName,d.productName,model,d.deviceName)
             .joinToString("  "), runCatching { driver(d)?.ports?.size == 1 }.getOrDefault(false),dfu)
     }
     fun allowed(id: Int) = find(id)?.let { manager?.hasPermission(it) } == true
@@ -46,7 +47,7 @@ class Usb(private val context: Context, private val event: (String, Int) -> Unit
     }
     fun open(target: Device): AdapterPort {
         val d = requireNotNull(find(target.id))
-        check(target.serial && !target.dfu && allowed(target.id))
+        check(target.serial && !target.dfu && describe(d) == target && manager?.hasPermission(d) == true)
         val port = requireNotNull(driver(d)).ports.single()
         val connection = requireNotNull(manager!!.openDevice(d))
         try {

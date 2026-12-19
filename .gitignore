@@ -13,6 +13,12 @@ captures/
 *.aab
 *.keystore
 *.jks
+*.p12
+*.pfx
+*.key
+keystore.properties
+signing.properties
+credentials.*
 *.pem
 *.properties.local
 secrets.properties
@@ -22,6 +28,13 @@ secrets.properties
 *.asc
 *.trc
 *.blf
+*.mf4
+*.candump
+*.tdv
+*.bqm
+*.pyc
+*.bak
+*.zip
 *.tmp
 *.hprof
 __pycache__/

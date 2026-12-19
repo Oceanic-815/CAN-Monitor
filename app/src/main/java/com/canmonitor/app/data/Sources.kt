@@ -90,7 +90,7 @@ class Canable2(private val open: () -> AdapterPort, private val bitrate: Int,
             val n = port.read(buf)
             for (i in 0 until n) {
                 val c = buf[i].toInt().toChar()
-                if (c == '\r' && version.matches(reply)) return
+                if (c == '\r' && i == n-1 && version.matches(reply)) return
                 if (c !in ' '..'~' || reply.length >= 128) throw UnrecognizedFirmware()
                 reply.append(c)
             }
@@ -99,6 +99,7 @@ class Canable2(private val open: () -> AdapterPort, private val bitrate: Int,
     }
     override suspend fun run(parser: Slcan, ready: () -> Unit) {
         require(qualified && bitrate in bitrates && bitrate != 750)
+        currentCoroutineContext().ensureActive()
         open().use { port ->
             val buf = ByteArray(16384)
             try {
@@ -106,6 +107,7 @@ class Canable2(private val open: () -> AdapterPort, private val bitrate: Int,
                 port.command(Control.C)
                 delay(80)
                 identify(port, buf)
+                currentCoroutineContext().ensureActive()
                 port.command(Control.valueOf("S" + bitrates.indexOf(bitrate)))
                 delay(60)
                 port.command(Control.M1)
@@ -117,6 +119,8 @@ class Canable2(private val open: () -> AdapterPort, private val bitrate: Int,
                 ready()
                 while (currentCoroutineContext().isActive) {
                     val n = port.read(buf)
+                    currentCoroutineContext().ensureActive()
+                    if (n < 0) throw java.io.EOFException()
                     if (n > 0) parser.feed(buf,n)
                 }
             } finally { runCatching { port.command(Control.C) } }
