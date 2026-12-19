@@ -60,16 +60,21 @@ import java.util.Locale
             else -> visible.sortedBy { it.key }
         }
     }
+    val compact = compactDisplay()
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Strip {
             Stat(str(R.string.rate),snap.rate.fmt(),blue)
             Stat(str(R.string.total),snap.total.toString())
             Stat(str(R.string.ids),snap.rows.size.toString())
-            Stat(str(R.string.session),duration(snap.duration))
-            Stat(str(R.string.errors),v.diag.invalid.toString(),if (v.diag.invalid>0) amber else green)
-            Stat(str(R.string.drops),(v.rec.drops+snap.rejected).toString())
-            Action(str(R.string.stats),info) { info = !info }
+            if (!compact) {
+                Stat(str(R.string.session),duration(snap.duration))
+                Stat(str(R.string.errors),v.diag.invalid.toString(),if (v.diag.invalid>0) amber else green)
+                Stat(str(R.string.drops),(v.rec.drops+snap.rejected).toString())
+            }
+            Action(if (compact) "•••" else str(R.string.stats),info,
+                if (snap.rejected+v.diag.invalid>0) amber else blue) { info = !info }
         }
+        if (info && compact) Label(str(R.string.session)+"  "+duration(snap.duration))
         if (info) Label(str(R.string.stats_text,snap.total-snap.ext,snap.ext,v.diag.invalid,
             v.diag.unsupported,v.diag.usbErrors,snap.rejected,v.rec.drops))
         Strip {
@@ -99,10 +104,11 @@ import java.util.Locale
         val scroll = rememberScrollState()
         val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-        val minWidth = ((if (filters) 1060 else 850)*scale).dp
+        val columns = if (compact) listOf(76,38,30,180,72,78,99,95) else listOf(94,54,46,286,72,78,99,95)
+        val minWidth = ((columns.sum() + if (filters) 220 else 14)*scale).dp
         val tableWidth = maxOf(maxWidth,minWidth)
         Column(Modifier.horizontalScroll(scroll).width(tableWidth)) {
-            val w = listOf(94,54,46,286,72,78,99,95).map { (it*scale).dp + (tableWidth-minWidth)/8 }
+            val w = columns.map { (it*scale).dp + (tableWidth-minWidth)/8 }
             Row(Modifier.fillMaxWidth().background(raised).padding(7.dp)) {
                 listOf("ID",str(R.string.kind),"DLC",str(R.string.data),"Hz",str(R.string.period),str(R.string.count),str(R.string.seen)).forEachIndexed { i,s ->
                     val order = listOf(0,4,6,7).indexOf(i)
@@ -124,9 +130,10 @@ import java.util.Locale
                             if (f.remote) Label("RTR",amber)
                             repeat(f.size) { i ->
                                 val lit = r.changed[i]?.let { snap.at-it < m.flash*1000L } == true && !r.stale
-                                Label(f.byte(i)!!.hexByte(),if (lit) green else c,16,true,
-                                    Modifier.width((34*scale).dp).background(if(lit) green.copy(.12f) else Color.Transparent,shape)
-                                        .padding(horizontal=4.dp,vertical=3.dp),true)
+                                Label(f.byte(i)!!.hexByte(),if (lit) green else c,if(compact) 14 else 16,true,
+                                    Modifier.width(((if(compact) 22 else 34)*scale).dp)
+                                        .background(if(lit) green.copy(.12f) else Color.Transparent,shape)
+                                        .padding(horizontal=if(compact) 2.dp else 4.dp,vertical=3.dp),true)
                             }
                         }
                         listOf(r.rate.fmt(),r.period.fmt(),r.count.toString(),((snap.at-f.us)/1000).toString())

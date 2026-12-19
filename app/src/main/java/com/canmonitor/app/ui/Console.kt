@@ -42,6 +42,11 @@ val amber = Color(0xFFFFB347)
 val red = Color(0xFFFF7373)
 val shape = RoundedCornerShape(9.dp)
 val mono = FontFamily.Monospace
+@Composable fun compactDisplay(): Boolean {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val width = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
+    return width < 620 * density.density * density.fontScale
+}
 fun Double?.fmt() = this?.let { String.format(Locale.US,"%.1f",it) } ?: "—"
 @Composable fun duration(us: Long): String {
     val t = us/1000000
@@ -102,10 +107,14 @@ fun Double?.fmt() = this?.let { String.format(Locale.US,"%.1f",it) } ?: "—"
         surfaceContainerHigh=raised,onSurface=ink,onPrimary=bg,outline=rule)) {
         Column(Modifier.fillMaxSize().background(bg).windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal=10.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            val compact = compactDisplay()
+            val tabs = listOf(str(R.string.monitor),str(R.string.compare),str(R.string.graph),str(R.string.logger),str(R.string.dashboard),str(R.string.settings))
+            val mode = if (demo) str(R.string.demo_rate,m.demo.rate)
+                else if (m.link in listOf(Link.NO_DATA,Link.LISTENING)) str(R.string.silent) else str(R.string.closed)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Image(painterResource(R.drawable.mark),null,Modifier.size(32.dp).clip(shape))
                 Label(if (demo) str(R.string.demo) else str(R.string.usb),if (demo) amber else blue,14,true)
-                if (v.rec.active) Label("● "+duration(v.rec.duration),red,13,true)
+                if (v.rec.active && !compact) Label("● "+duration(v.rec.duration),red,13,true)
                 Strip {
                     Label(str(R.string.app_name).uppercase(),ink,17,true)
                     Label("• "+status,when (m.link) {
@@ -113,13 +122,21 @@ fun Double?.fmt() = this?.let { String.format(Locale.US,"%.1f",it) } ?: "—"
                         Link.LISTENING,Link.SIMULATION -> green
                         else -> muted
                     },14,true)
-                    Label(str(R.string.bus_rate,m.bitrate))
-                    Label(if (demo) str(R.string.demo_rate,m.demo.rate) else if (m.link in listOf(Link.NO_DATA,Link.LISTENING))
-                        str(R.string.silent) else str(R.string.closed),if (demo) muted else amber)
+                    if (!compact) {
+                        Label(str(R.string.bus_rate,m.bitrate))
+                        Label(mode,if (demo) muted else amber)
+                    }
                 }
             }
-            val tabs = listOf(str(R.string.monitor),str(R.string.compare),str(R.string.graph),str(R.string.logger),str(R.string.dashboard),str(R.string.settings))
-            Strip {
+            if (compact) Row(verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Pick(tabs[m.tab].uppercase(),tabs.indices.toList(),{ tabs[it].uppercase() }) { m.tab=it }
+                Column(Modifier.weight(1f)) {
+                    Label(str(R.string.bus_rate,m.bitrate),ink)
+                    Label(mode,if (demo) muted else amber)
+                }
+                if (v.rec.active) Label("● "+duration(v.rec.duration),red,12,true)
+            } else Strip {
                 tabs.forEachIndexed { i,name ->
                     Action(name.uppercase(),m.tab==i,if (m.tab==i) blue else ink) { m.tab=i }
                 }
